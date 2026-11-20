@@ -1,10 +1,9 @@
-import { Eye, Monitor, Globe, Smartphone } from "lucide-react";
+import { Monitor, Globe, Smartphone } from "lucide-react";
 import { avatar, DISCORD_ID, GITHUB, SOCIALS } from "./data";
 import { dedupeBadges } from "./lib/discord";
 import { useLanyard, type Status } from "./lib/lanyard";
-import { useDiscordProfile, useGithubProfile, useViewCount } from "./lib/hooks";
+import { useDiscordProfile, useGithubProfile } from "./lib/hooks";
 import { DiscordIcon, GithubIcon, TiktokIcon, YoutubeIcon } from "./components/Icons";
-import Digits from "./components/Digits";
 
 export const STATUS: Record<Status, { color: string; label: string }> = {
   online: { color: "#23a55a", label: "online" },
@@ -23,7 +22,6 @@ const SOCIAL_ICON = {
 
 export default function Profile() {
   const p = useLanyard();
-  const views = useViewCount();
   const dc = useDiscordProfile(DISCORD_ID);
   const gh = useGithubProfile(GITHUB);
   const s = STATUS[p.status];
@@ -162,12 +160,6 @@ export default function Profile() {
                 </a>
               );
             })}
-          </div>
-          <div className="flex items-center gap-2 text-dim" title="views">
-            <Eye className="size-4" />
-            <span className="font-mono text-lg font-semibold leading-none tabular-nums text-fg">
-              {views === null ? <span className="text-faint">-----</span> : <Digits value={views} />}
-            </span>
           </div>
         </div>
       </div>
