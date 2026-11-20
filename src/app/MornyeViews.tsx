@@ -5,20 +5,6 @@ import { extractDocHeadings, searchDocs, type DocHeading, type MornyeRoute } fro
 import { Button, Glyph, IconButton, spring } from "./ui";
 import X8rSection from "../x8r/X8rSection";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function hydrateShapes(root: HTMLElement) {
-  const shapes = content.shapes as Record<string, string>;
-  root.querySelectorAll<SVGSVGElement>("svg[data-shape]").forEach((svg) => {
-    const name = svg.dataset.shape;
-    if (!name || !shapes[name]) return;
-    if (svg.querySelector("path")) return;
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", shapes[name]);
-    svg.appendChild(path);
-  });
-}
-
 function handleSpaNavigation(
   e: MouseEvent,
   onNavigate: (route: MornyeRoute, hash?: string) => void,
@@ -46,10 +32,6 @@ export function MornyeHomeView({ onNavigate }: { onNavigate: (route: MornyeRoute
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    hydrateShapes(el);
-    el.querySelectorAll<HTMLImageElement>('.rail img[loading="lazy"]').forEach((img) => {
-      img.loading = "eager";
-    });
 
     const onClick = (e: MouseEvent) => handleSpaNavigation(e, onNavigate);
     el.addEventListener("click", onClick);
@@ -58,8 +40,9 @@ export function MornyeHomeView({ onNavigate }: { onNavigate: (route: MornyeRoute
 
   return (
     <div ref={ref} className="mornye-home">
-      <div dangerouslySetInnerHTML={{ __html: content.homeMain }} />
-      <X8rSection />
+      <main id="top">
+        <X8rSection />
+      </main>
     </div>
   );
 }
@@ -195,10 +178,7 @@ export function MornyeFooter({ onNavigate }: { onNavigate: (route: MornyeRoute, 
       <svg width="0" height="0" style={{ position: "absolute", pointerEvents: "none" }} aria-hidden="true">
         <defs>
           <symbol id="sf-logo" viewBox="0 0 100 100">
-            <path
-              fill="currentColor"
-              d="M50 8C26.8 8 8 26.8 8 50s18.8 42 42 42 42-18.8 42-42S73.2 8 50 8Zm15.4 25.4v29.4a11.5 11.5 0 1 1-7-10.6V39.8L41 44.2v22.6a11.5 11.5 0 1 1-7-10.6V34.6c0-2.6 1.7-4.9 4.2-5.6l21-6c3.2-.9 6.2 1.5 6.2 4.8v5.6Z"
-            />
+            <path fill="currentColor" d={content.shapes.cookie9} />
           </symbol>
         </defs>
       </svg>

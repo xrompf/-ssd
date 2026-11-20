@@ -52,7 +52,6 @@ const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 export default function App() {
   const t: Dict = DICTS.en;
   const [route, setRoute] = useState<MornyeRoute>(() => normalizeRoute(window.location.pathname));
-  const [activeHash, setActiveHash] = useState<string>(() => window.location.hash.replace(/^#/, ""));
   const [seed, setSeed] = useState<string>(() => read<string>("ep:seed", "#FF5CA8"));
   const [scheme, setScheme] = useState<SchemeName>(() => {
     const saved = read<string>("ep:scheme", "expressive");
@@ -86,7 +85,6 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       setRoute(normalizeRoute(window.location.pathname));
-      setActiveHash(window.location.hash.replace(/^#/, ""));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -115,7 +113,6 @@ export default function App() {
       history.pushState(null, "", url);
     }
     setRoute(next);
-    setActiveHash(hash ?? "");
 
     requestAnimationFrame(() => {
       if (hash) {
@@ -146,19 +143,10 @@ export default function App() {
 
   const navItems: { id: string; label: string; route: MornyeRoute; hash?: string }[] = [
     { id: "home", label: "Home", route: "/" },
-    { id: "features", label: "Features", route: "/", hash: "features" },
-    { id: "profile", label: "Profile", route: "/", hash: "profile" },
     { id: "docs", label: "Docs", route: "/docs" },
   ];
 
-  const activeNavId =
-    route === "/docs"
-      ? "docs"
-      : activeHash === "features"
-        ? "features"
-        : activeHash === "profile"
-          ? "profile"
-          : "home";
+  const activeNavId = route === "/docs" ? "docs" : "home";
 
   return (
     <div className="app">

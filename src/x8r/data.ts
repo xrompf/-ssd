@@ -75,7 +75,6 @@ export const BUTTONS: ButtonItem[] = [
   { src: "/img/buttons/geeked.png", alt: "geeked.wtf", href: "https://geeked.wtf/" },
   { src: "/img/buttons/github.png", alt: "GitHub", href: "https://github.com/xrompf" },
   { src: "/img/buttons/discord.png", alt: "Discord", href: `https://discord.com/users/${DISCORD_ID}` },
-  { src: "/img/buttons/spotify.png", alt: "Spotify", href: "https://spotify.com/" },
   { src: "/img/buttons/steam.png", alt: "Steam", href: "https://store.steampowered.com/" },
   { src: "/img/buttons/vscode.png", alt: "VS Code", href: "https://code.visualstudio.com/" },
   { src: "/img/buttons/ublock.png", alt: "uBlock Origin", href: "https://ublockorigin.com/" },
