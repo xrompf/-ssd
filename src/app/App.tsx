@@ -5,10 +5,11 @@ import { palette, type SchemeName, type ShapeName } from "../render";
 import { SEEDS } from "./editors";
 import { DICTS, type Dict } from "./i18n";
 import { normalizeRoute, type MornyeRoute } from "./mornye-nav";
-import { DocsSearchDialog, MornyeFooter, MornyeHomeView, MornyeDocsView } from "./MornyeViews";
+import { DocsComingSoonView, DocsSearchDialog, MornyeFooter, MornyeHomeView, MornyeDocsView } from "./MornyeViews";
 import { bouncy, Button, Glyph, IconButton, Morph, Section, spring, useCycle } from "./ui";
 
 type Theme = "system" | "light" | "dark";
+const DOCS_ENABLED = false;
 const CYCLE: ShapeName[] = ["cookie", "clover", "sunny", "flower", "gem", "soft", "cookie12"];
 
 function read<T>(key: string, fallback: T): T {
@@ -54,8 +55,8 @@ export default function App() {
   const [route, setRoute] = useState<MornyeRoute>(() => normalizeRoute(window.location.pathname));
   const [seed, setSeed] = useState<string>(() => read<string>("ep:seed", "#FF5CA8"));
   const [scheme, setScheme] = useState<SchemeName>(() => {
-    const saved = read<string>("ep:scheme", "expressive");
-    return Object.prototype.hasOwnProperty.call(t.schemes, saved) ? (saved as SchemeName) : "expressive";
+    const saved = read<string>("ep:scheme", "monochrome");
+    return Object.prototype.hasOwnProperty.call(t.schemes, saved) ? (saved as SchemeName) : "monochrome";
   });
   const [theme, setTheme] = useState<Theme>(() => read<Theme>("ep:theme", "system"));
   const dark = useDark(theme);
@@ -95,10 +96,10 @@ export default function App() {
       if (e.key === "Escape") {
         setStyleOpen(false);
         setSearchOpen(false);
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      } else if (DOCS_ENABLED && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((v) => !v);
-      } else if (e.key === "/" && !["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName ?? "")) {
+      } else if (DOCS_ENABLED && e.key === "/" && !["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName ?? "")) {
         e.preventDefault();
         setSearchOpen(true);
       }
@@ -186,7 +187,7 @@ export default function App() {
         </nav>
 
         <div className="actions">
-          <IconButton icon="search" title="Search docs (Ctrl+K)" onClick={() => setSearchOpen(true)} />
+          {DOCS_ENABLED && <IconButton icon="search" title="Search docs (Ctrl+K)" onClick={() => setSearchOpen(true)} />}
           <IconButton icon="palette" title={t.style} onClick={() => setStyleOpen((v) => !v)} active={styleOpen} />
           <IconButton
             icon={theme === "dark" ? "dark_mode" : theme === "light" ? "light_mode" : "contrast"}
@@ -198,7 +199,11 @@ export default function App() {
 
       <div className="mornye-body">
         {route === "/docs" ? (
-          <MornyeDocsView onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />
+          DOCS_ENABLED ? (
+            <MornyeDocsView onNavigate={navigate} onOpenSearch={() => setSearchOpen(true)} />
+          ) : (
+            <DocsComingSoonView onNavigate={navigate} />
+          )
         ) : (
           <MornyeHomeView onNavigate={navigate} />
         )}
@@ -274,7 +279,7 @@ export default function App() {
                 icon="restart_alt"
                 onClick={() => {
                   setSeed("#FF5CA8");
-                  setScheme("expressive");
+                  setScheme("monochrome");
                   setTheme("system");
                 }}
               >
@@ -285,11 +290,13 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <DocsSearchDialog
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        onSelect={(heading) => navigate("/docs", heading.id)}
-      />
+      {DOCS_ENABLED && (
+        <DocsSearchDialog
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          onSelect={(heading) => navigate("/docs", heading.id)}
+        />
+      )}
 
       <AnimatePresence>
         {toast && (

@@ -4,6 +4,7 @@ import { paletteFromPixels } from "../scripts/button/palette.mjs";
 import { clock, isLight } from "../src/x8r/lib/hooks";
 import { dedupeBadges, mergeDiscordProfiles, parseDiscordFlags, parseDstnProfile, parseJapiUser } from "../src/x8r/lib/discord";
 import { selectGithubRepos } from "../src/x8r/lib/github";
+import { parseRpcActivities, resolveRpcAssetUrl } from "../src/x8r/lib/rpc";
 import { extractDocHeadings, normalizeRoute, searchDocs } from "../src/app/mornye-nav";
 import { palette } from "../src/render/palette";
 
@@ -112,4 +113,39 @@ test("selectGithubRepos sorts non-fork repos and separates featured cards", () =
   );
   assert.deepEqual(featured.map((r) => r.name), ["PastPaperGenie", "caelestia-infinite-desktop"]);
   assert.deepEqual(rest.map((r) => r.name), ["xrompf", "register"]);
+});
+
+test("parseRpcActivities resolves asset URLs and excludes custom status / duplicate Spotify", () => {
+  assert.equal(
+    resolveRpcAssetUrl("mp:external/abc123/https/example.com/icon.png"),
+    "https://media.discordapp.net/external/abc123/https/example.com/icon.png",
+  );
+  assert.equal(
+    resolveRpcAssetUrl("vscode", "383226320970055681"),
+    "https://cdn.discordapp.com/app-assets/383226320970055681/vscode.png",
+  );
+
+  const list = parseRpcActivities(
+    [
+      { type: 4, name: "Custom Status", state: "chilling" },
+      { id: "spotify:1", type: 2, name: "Spotify", details: "Song", state: "Artist" },
+      {
+        type: 0,
+        name: "Visual Studio Code",
+        application_id: "383226320970055681",
+        details: "Editing Activity.tsx",
+        state: "Workspace: xrompf",
+        timestamps: { start: 1000 },
+        assets: { large_image: "ts", small_image: "vscode-big" },
+        buttons: ["View Repo"],
+      },
+    ],
+    true,
+  );
+
+  assert.equal(list.length, 1);
+  assert.equal(list[0].kind, "playing");
+  assert.equal(list[0].name, "Visual Studio Code");
+  assert.equal(list[0].largeImage, "https://cdn.discordapp.com/app-assets/383226320970055681/ts.png");
+  assert.deepEqual(list[0].buttons, ["View Repo"]);
 });

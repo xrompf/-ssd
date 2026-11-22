@@ -162,6 +162,31 @@ export function MornyeDocsView({ onNavigate, onOpenSearch }: { onNavigate: (rout
   );
 }
 
+export function DocsComingSoonView({ onNavigate }: { onNavigate: (route: MornyeRoute, hash?: string) => void }) {
+  return (
+    <main id="top" className="docs-coming-soon">
+      <div className="wrap">
+        <section className="coming-card" aria-labelledby="docs-coming-title">
+          <div className="badge">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <path d={content.shapes.cookie9} />
+            </svg>
+            <span className="ms">schedule</span>
+          </div>
+          <span className="kicker">Documentation</span>
+          <h1 id="docs-coming-title">Coming soon</h1>
+          <p>The docs aren’t available right now and will be published here later.</p>
+          <div className="actions">
+            <Button kind="tonal" icon="arrow_back" onClick={() => onNavigate("/")}>
+              Back home
+            </Button>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export function MornyeFooter({ onNavigate }: { onNavigate: (route: MornyeRoute, hash?: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { DISCORD_ID } from "../data";
 import { parseDiscordFlags, type DiscordBadge, type DiscordTag } from "./discord";
+import { parseRpcActivities, type RawLanyardActivity, type RpcActivity } from "./rpc";
 
 export type Status = "online" | "idle" | "dnd" | "offline";
 
@@ -23,6 +24,7 @@ export type Presence = {
   bio: string | null;
   custom: { text: string; emoji?: string } | null;
   spotify: Spotify | null;
+  activities: RpcActivity[];
   platforms: string[];
   decoration: string | null;
   nameColors: string[];
@@ -30,10 +32,7 @@ export type Presence = {
   badges: DiscordBadge[];
 };
 
-type RawActivity = {
-  type: number;
-  name: string;
-  state?: string;
+type RawActivity = RawLanyardActivity & {
   emoji?: { name?: string; id?: string; animated?: boolean };
 };
 
@@ -66,6 +65,7 @@ function parse(d: any): Presence {
           end: sp.timestamps?.end ?? 0,
         }
       : null,
+    activities: parseRpcActivities(acts, Boolean(sp)),
     platforms: (["desktop", "web", "mobile"] as const).filter((p) => d[`active_on_discord_${p}`]),
     decoration: u?.avatar_decoration_data?.asset
       ? `https://cdn.discordapp.com/avatar-decoration-presets/${u.avatar_decoration_data.asset}.png?size=240&passthrough=true`
@@ -87,6 +87,7 @@ let state: Presence = {
   bio: null,
   custom: null,
   spotify: null,
+  activities: [],
   platforms: [],
   decoration: null,
   nameColors: [],

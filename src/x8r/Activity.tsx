@@ -1,8 +1,10 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Activity as ActivityIcon, Clock, ExternalLink, Gamepad2, Radio, Trophy, Tv } from "lucide-react";
 import { motion } from "motion/react";
 import { SpotifyIcon } from "./components/Icons";
 import { clock, useLyrics, useNow } from "./lib/hooks";
 import type { Spotify } from "./lib/lanyard";
+import type { RpcActivity } from "./lib/rpc";
 
 function Equalizer() {
   return (
@@ -127,6 +129,127 @@ export function SpotifyCard({ sp }: { sp: Spotify | null }) {
 
         <Lyrics key={sp.trackId} sp={sp} now={now} />
       </div>
+    </div>
+  );
+}
+
+const RPC_ICON = {
+  0: Gamepad2,
+  1: Radio,
+  2: ActivityIcon,
+  3: Tv,
+  5: Trophy,
+} as const;
+
+function RpcCard({ act, now }: { act: RpcActivity; now: number }) {
+  const [largeErr, setLargeErr] = useState(false);
+  const [smallErr, setSmallErr] = useState(false);
+  const FallbackIcon = RPC_ICON[act.type as keyof typeof RPC_ICON] ?? Gamepad2;
+
+  const hasRange = typeof act.start === "number" && typeof act.end === "number" && act.end > act.start;
+  const elapsed = typeof act.start === "number" ? Math.max(0, now - act.start) : null;
+  const total = hasRange ? Math.max(1, act.end! - act.start!) : null;
+  const pct = hasRange && elapsed !== null ? Math.min(100, (elapsed / total!) * 100) : null;
+
+  return (
+    <div className="panel p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="label flex items-center gap-1.5">
+          <ActivityIcon className="size-3.5" />
+          discord rpc · {act.kind}
+        </p>
+        {act.url && (
+          <a href={act.url} target="_blank" rel="noreferrer" aria-label={`open ${act.name}`} className="sq size-7">
+            <ExternalLink className="size-3.5" />
+          </a>
+        )}
+      </div>
+
+      <div className="mt-3 flex items-center gap-3.5">
+        <div className="relative size-16 shrink-0">
+          {act.largeImage && !largeErr ? (
+            <img
+              src={act.largeImage}
+              alt={act.largeText ?? act.name}
+              title={act.largeText}
+              onError={() => setLargeErr(true)}
+              className="size-full rounded-2xl border border-line bg-inset object-cover"
+            />
+          ) : (
+            <div className="grid size-full place-items-center rounded-2xl border border-line bg-inset">
+              <FallbackIcon className="size-7 text-[var(--primary)]" />
+            </div>
+          )}
+          {act.smallImage && !smallErr && (
+            <img
+              src={act.smallImage}
+              alt={act.smallText ?? ""}
+              title={act.smallText}
+              onError={() => setSmallErr(true)}
+              className="bg-panel absolute -bottom-1 -right-1 size-6 rounded-full border-2 border-[var(--surface)] object-cover shadow-sm"
+            />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold">{act.name}</p>
+          {act.details && <p className="truncate text-sm text-soft">{act.details}</p>}
+          {act.state && <p className="truncate text-sm text-dim">{act.state}</p>}
+
+          {hasRange && elapsed !== null && total !== null && pct !== null ? (
+            <div className="mt-2 flex items-center gap-2 font-mono text-[11px] text-dim">
+              <span>{clock(Math.min(total, elapsed))}</span>
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-fg/10">
+                <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${pct}%` }} />
+              </div>
+              <span>{clock(total)}</span>
+            </div>
+          ) : (
+            elapsed !== null && (
+              <p className="mt-1.5 inline-flex items-center gap-1 font-mono text-[11px] text-dim">
+                <Clock className="size-3" />
+                {clock(elapsed)} elapsed
+              </p>
+            )
+          )}
+
+          {act.buttons && act.buttons.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {act.buttons.map((label) => (
+                <span key={label} className="rounded-md border border-line bg-inset px-2 py-0.5 text-[11px] font-medium text-soft">
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RpcSection({ activities }: { activities: RpcActivity[] }) {
+  const now = useNow(1000);
+
+  if (activities.length === 0) {
+    return (
+      <div className="panel flex items-center gap-3.5 p-4">
+        <div className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-inset">
+          <Gamepad2 className="size-5 text-[var(--primary)]" />
+        </div>
+        <div className="min-w-0">
+          <p className="label">discord rpc</p>
+          <p className="mt-0.5 text-sm text-dim">no active rich presence right now</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {activities.map((act) => (
+        <RpcCard key={act.id} act={act} now={now} />
+      ))}
     </div>
   );
 }
