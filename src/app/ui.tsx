@@ -1,12 +1,13 @@
-import { animate, AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
+import gsap from "gsap";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { radii, radiiPath, SHAPE_NAMES } from "../render/kit";
 import type { Item, ShapeName } from "../render";
 import { hasIcon, loadAllIcons, store } from "./data";
 import type { Dict } from "./i18n";
 
-export const spring = { type: "spring", stiffness: 520, damping: 32, mass: 0.9 } as const;
-export const bouncy = { type: "spring", stiffness: 380, damping: 18 } as const;
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
 
 // Glyph
 export function Glyph({ name, size = 24, className }: { name: string; size?: number; className?: string }) {
@@ -25,22 +26,34 @@ export function Glyph({ name, size = 24, className }: { name: string; size?: num
   );
 }
 
-// Morph
+// GSAP-powered Morphing Shape
 export function Morph({ shape, size = 40, className, spin }: { shape: ShapeName; size?: number; className?: string; spin?: boolean }) {
   const cur = useRef(radii(shape));
   const [d, setD] = useState(() => radiiPath(cur.current, 50, 50, 44));
+
   useEffect(() => {
-    const from = cur.current;
+    const from = cur.current.slice();
     const to = radii(shape);
-    const ctrl = animate(0, 1, {
-      ...bouncy,
-      onUpdate: (t) => {
-        cur.current = from.map((r, i) => r + (to[i] - r) * t);
+    if (prefersReducedMotion()) {
+      cur.current = to;
+      setD(radiiPath(to, 50, 50, 44));
+      return;
+    }
+    const proxy = { t: 0 };
+    const tween = gsap.to(proxy, {
+      t: 1,
+      duration: 0.72,
+      ease: "elastic.out(1, 0.72)",
+      onUpdate: () => {
+        cur.current = from.map((r, i) => r + (to[i] - r) * proxy.t);
         setD(radiiPath(cur.current, 50, 50, 44));
       },
     });
-    return () => ctrl.stop();
+    return () => {
+      tween.kill();
+    };
   }, [shape]);
+
   return (
     <svg className={`${className ?? ""}${spin ? " spinning" : ""}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
       <path d={d} fill="currentColor" />
@@ -58,48 +71,148 @@ export function useCycle<T>(items: T[], ms: number, on = true) {
   return items[i];
 }
 
-// Buttons
+// Buttons with GSAP spring hover & press
 export function Button({
-  children, icon, kind = "filled", onClick, disabled, title, href,
-}: { children?: ReactNode; icon?: string; kind?: "filled" | "tonal" | "text" | "outlined"; onClick?: () => void; disabled?: boolean; title?: string; href?: string }) {
+  children,
+  icon,
+  kind = "filled",
+  onClick,
+  disabled,
+  title,
+  href,
+}: {
+  children?: ReactNode;
+  icon?: string;
+  kind?: "filled" | "tonal" | "text" | "outlined";
+  onClick?: () => void;
+  disabled?: boolean;
+  title?: string;
+  href?: string;
+}) {
+  const elRef = useRef<HTMLElement>(null);
+
+  const onEnter = () => {
+    if (disabled || !elRef.current || prefersReducedMotion()) return;
+    gsap.to(elRef.current, { scale: 1.03, duration: 0.25, ease: "back.out(2)" });
+  };
+  const onLeave = () => {
+    if (!elRef.current || prefersReducedMotion()) return;
+    gsap.to(elRef.current, { scale: 1, duration: 0.25, ease: "power2.out" });
+  };
+  const onDown = () => {
+    if (disabled || !elRef.current || prefersReducedMotion()) return;
+    gsap.to(elRef.current, { scale: 0.93, duration: 0.14, ease: "power2.out" });
+  };
+  const onUp = () => {
+    if (disabled || !elRef.current || prefersReducedMotion()) return;
+    gsap.to(elRef.current, { scale: 1.03, duration: 0.28, ease: "back.out(2.2)" });
+  };
+
   const content = (
     <>
       {icon && <Glyph name={icon} size={20} />}
       {children && <span>{children}</span>}
     </>
   );
-  const props = {
-    className: `btn ${kind}${children ? "" : " icon-only"}`,
-    whileTap: disabled ? undefined : { scale: 0.92, borderRadius: 14 },
-    whileHover: disabled ? undefined : { scale: 1.03 },
-    transition: bouncy,
-    title,
-  };
-  if (href) return <motion.a {...props} href={href} target="_blank" rel="noreferrer">{content}</motion.a>;
-  return <motion.button {...props} type="button" onClick={onClick} disabled={disabled}>{content}</motion.button>;
+
+  const cls = `btn ${kind}${children ? "" : " icon-only"}`;
+
+  if (href) {
+    return (
+      <a
+        ref={elRef as React.RefObject<HTMLAnchorElement>}
+        className={cls}
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        title={title}
+        onMouseEnter={onEnter}
+        onMouseLeave={onLeave}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <button
+      ref={elRef as React.RefObject<HTMLButtonElement>}
+      type="button"
+      className={cls}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      onPointerDown={onDown}
+      onPointerUp={onUp}
+    >
+      {content}
+    </button>
+  );
 }
 
-export function IconButton({ icon, onClick, title, active }: { icon: string; onClick?: () => void; title: string; active?: boolean }) {
+export function IconButton({
+  icon,
+  onClick,
+  title,
+  active,
+}: {
+  icon: string;
+  onClick?: () => void;
+  title: string;
+  active?: boolean;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+
   return (
-    <motion.button
+    <button
+      ref={ref}
       type="button"
       className={`icon-btn${active ? " active" : ""}`}
       onClick={onClick}
       title={title}
       aria-label={title}
-      whileTap={{ scale: 0.85, borderRadius: 12 }}
-      whileHover={{ scale: 1.06 }}
-      transition={bouncy}
+      onMouseEnter={() => {
+        if (!ref.current || prefersReducedMotion()) return;
+        gsap.to(ref.current, { scale: 1.08, duration: 0.24, ease: "back.out(2)" });
+      }}
+      onMouseLeave={() => {
+        if (!ref.current || prefersReducedMotion()) return;
+        gsap.to(ref.current, { scale: 1, duration: 0.24, ease: "power2.out" });
+      }}
+      onPointerDown={() => {
+        if (!ref.current || prefersReducedMotion()) return;
+        gsap.to(ref.current, { scale: 0.86, duration: 0.12, ease: "power2.out" });
+      }}
+      onPointerUp={() => {
+        if (!ref.current || prefersReducedMotion()) return;
+        gsap.to(ref.current, { scale: 1.08, duration: 0.28, ease: "back.out(2)" });
+      }}
     >
       <Glyph name={icon} size={22} />
-    </motion.button>
+    </button>
   );
 }
 
 // Fields
 export function Field({
-  label, value, onChange, placeholder, multiline, maxLength,
-}: { label?: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; maxLength?: number }) {
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline,
+  maxLength,
+}: {
+  label?: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  maxLength?: number;
+}) {
   return (
     <label className="field">
       {label && <span className="field-label">{label}</span>}
@@ -113,25 +226,75 @@ export function Field({
 }
 
 export function Switch({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const thumbRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!thumbRef.current || prefersReducedMotion()) return;
+    gsap.fromTo(
+      thumbRef.current,
+      { scale: 0.78 },
+      { scale: 1, duration: 0.34, ease: "back.out(2.2)" },
+    );
+  }, [value]);
+
   return (
     <button type="button" className="switch-row" onClick={() => onChange(!value)} role="switch" aria-checked={value}>
       <span>{label}</span>
       <span className={`switch${value ? " on" : ""}`}>
-        <motion.span className="thumb" layout transition={bouncy}>
+        <span ref={thumbRef} className="thumb">
           {value && <Glyph name="check" size={16} />}
-        </motion.span>
+        </span>
       </span>
     </button>
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  const id = useMemo(() => Math.random().toString(36).slice(2), []);
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const bgRef = useRef<HTMLSpanElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    const activeBtn = btnRefs.current[value];
+    const bg = bgRef.current;
+    if (!activeBtn || !bg) return;
+    const x = activeBtn.offsetLeft - 4;
+    const w = activeBtn.offsetWidth;
+    if (prefersReducedMotion()) {
+      gsap.set(bg, { x, width: w });
+    } else {
+      gsap.to(bg, { x, width: w, duration: 0.36, ease: "back.out(1.4)" });
+    }
+  }, [value, options.length]);
+
   return (
-    <div className="segmented" role="radiogroup">
+    <div ref={wrapRef} className="segmented" role="radiogroup" style={{ position: "relative" }}>
+      <span
+        ref={bgRef}
+        className="seg-bg"
+        style={{ top: 4, bottom: 4, left: 4, right: "auto" }}
+        aria-hidden="true"
+      />
       {options.map(([v, label]) => (
-        <button key={v} type="button" role="radio" aria-checked={v === value} className={v === value ? "on" : ""} onClick={() => onChange(v)}>
-          {v === value && <motion.span layoutId={`seg-${id}`} className="seg-bg" transition={spring} />}
+        <button
+          key={v}
+          ref={(el) => {
+            btnRefs.current[v] = el;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          className={v === value ? "on" : ""}
+          onClick={() => onChange(v)}
+        >
           <span className="seg-label">{label}</span>
         </button>
       ))}
@@ -139,7 +302,17 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   );
 }
 
-export function ShapePicker({ value, onChange, allowAuto, autoLabel }: { value?: ShapeName; onChange: (v?: ShapeName) => void; allowAuto?: boolean; autoLabel?: string }) {
+export function ShapePicker({
+  value,
+  onChange,
+  allowAuto,
+  autoLabel,
+}: {
+  value?: ShapeName;
+  onChange: (v?: ShapeName) => void;
+  allowAuto?: boolean;
+  autoLabel?: string;
+}) {
   return (
     <div className="shapes">
       {allowAuto && (
@@ -148,45 +321,88 @@ export function ShapePicker({ value, onChange, allowAuto, autoLabel }: { value?:
         </button>
       )}
       {SHAPE_NAMES.map((s) => (
-        <motion.button
+        <button
           key={s}
           type="button"
           title={s}
           className={`shape-opt${value === s ? " on" : ""}`}
           onClick={() => onChange(s)}
-          whileTap={{ scale: 0.85 }}
-          whileHover={{ rotate: 30 }}
-          transition={bouncy}
+          onMouseEnter={(e) => {
+            if (!prefersReducedMotion()) gsap.to(e.currentTarget, { rotate: 28, duration: 0.35, ease: "back.out(2)" });
+          }}
+          onMouseLeave={(e) => {
+            if (!prefersReducedMotion()) gsap.to(e.currentTarget, { rotate: 0, duration: 0.35, ease: "power2.out" });
+          }}
         >
           <Morph shape={s} size={28} />
-        </motion.button>
+        </button>
       ))}
     </div>
   );
 }
 
 // Icons
-export function IconSelect({ value, onChange, t, prefer }: { value?: string; onChange: (v: string) => void; t: Dict; prefer?: "symbols" | "brands" }) {
+export function IconSelect({
+  value,
+  onChange,
+  t,
+  prefer,
+}: {
+  value?: string;
+  onChange: (v: string) => void;
+  t: Dict;
+  prefer?: "symbols" | "brands";
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <motion.button type="button" className="icon-select" onClick={() => setOpen(true)} title={t.icon} whileTap={{ scale: 0.88 }} transition={bouncy}>
+      <button type="button" className="icon-select" onClick={() => setOpen(true)} title={t.icon}>
         {value ? <Glyph name={value} size={22} /> : <span className="auto-mark">A</span>}
-      </motion.button>
-      <AnimatePresence>
-        {open && <IconPicker t={t} prefer={value?.startsWith("brand:") ? "brands" : prefer ?? "symbols"} onClose={() => setOpen(false)} onPick={(v) => { onChange(v); setOpen(false); }} />}
-      </AnimatePresence>
+      </button>
+      {open && (
+        <IconPicker
+          t={t}
+          prefer={value?.startsWith("brand:") ? "brands" : (prefer ?? "symbols")}
+          onClose={() => setOpen(false)}
+          onPick={(v) => {
+            onChange(v);
+            setOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }
 
-function IconPicker({ onPick, onClose, t, prefer }: { onPick: (v: string) => void; onClose: () => void; t: Dict; prefer: "symbols" | "brands" }) {
+function IconPicker({
+  onPick,
+  onClose,
+  t,
+  prefer,
+}: {
+  onPick: (v: string) => void;
+  onClose: () => void;
+  t: Dict;
+  prefer: "symbols" | "brands";
+}) {
   const [tab, setTab] = useState(prefer);
   const [q, setQ] = useState("");
   const [ready, setReady] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     loadAllIcons().then(() => setReady(true));
   }, []);
+
+  useEffect(() => {
+    if (!dialogRef.current || prefersReducedMotion()) return;
+    gsap.fromTo(
+      dialogRef.current,
+      { opacity: 0, scale: 0.92, y: 20 },
+      { opacity: 1, scale: 1, y: 0, duration: 0.34, ease: "back.out(1.4)" },
+    );
+  }, []);
+
   const list = useMemo(() => {
     const query = q.trim().toLowerCase().replace(/\s+/g, "_");
     if (tab === "brands") {
@@ -200,16 +416,10 @@ function IconPicker({ onPick, onClose, t, prefer }: { onPick: (v: string) => voi
       .slice(0, 180)
       .map((k) => [k, k.replace(/_/g, " ")] as const);
   }, [tab, q, ready]);
+
   return (
-    <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div
-        className="dialog picker"
-        onClick={(e) => e.stopPropagation()}
-        initial={{ opacity: 0, scale: 0.9, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 12 }}
-        transition={spring}
-      >
+    <div className="scrim" onClick={onClose}>
+      <div ref={dialogRef} className="dialog picker" onClick={(e) => e.stopPropagation()}>
         <div className="picker-head">
           <label className="search">
             <Glyph name="search" size={20} />
@@ -217,18 +427,29 @@ function IconPicker({ onPick, onClose, t, prefer }: { onPick: (v: string) => voi
           </label>
           <IconButton icon="close" title={t.close} onClick={onClose} />
         </div>
-        <Segmented value={tab} onChange={setTab} options={[["symbols", t.symbols], ["brands", t.brands]]} />
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            ["symbols", t.symbols],
+            ["brands", t.brands],
+          ]}
+        />
         <div className="picker-grid">
-          {!ready && list.length < 20 && <div className="picker-empty"><Morph shape="cookie12" size={32} spin /> {t.loadingIcons}</div>}
+          {!ready && list.length < 20 && (
+            <div className="picker-empty">
+              <Morph shape="cookie12" size={32} spin /> {t.loadingIcons}
+            </div>
+          )}
           {ready && !list.length && <div className="picker-empty">{t.noIcons}</div>}
           {list.map(([name, title]) => (
-            <motion.button key={name} type="button" className="picker-cell" title={title} onClick={() => onPick(name)} whileTap={{ scale: 0.85 }} whileHover={{ scale: 1.12 }} transition={bouncy}>
+            <button key={name} type="button" className="picker-cell" title={title} onClick={() => onPick(name)}>
               {hasIcon(name) && <Glyph name={name} size={26} />}
-            </motion.button>
+            </button>
           ))}
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 }
 
@@ -243,26 +464,38 @@ function useKeys(n: number) {
 }
 
 export function ItemList({
-  items, onChange, t, max = 8, prefer, fresh,
-}: { items: Item[]; onChange: (v: Item[]) => void; t: Dict; max?: number; prefer?: "symbols" | "brands"; fresh: Item }) {
+  items,
+  onChange,
+  t,
+  max = 8,
+  prefer,
+  fresh,
+}: {
+  items: Item[];
+  onChange: (v: Item[]) => void;
+  t: Dict;
+  max?: number;
+  prefer?: "symbols" | "brands";
+  fresh: Item;
+}) {
   const keys = useKeys(items.length);
-  const byKey = new Map(keys.current.map((k, i) => [k, items[i]]));
-  const reorder = (next: string[]) => {
-    keys.current = next;
-    onChange(next.map((k) => byKey.get(k)!));
-  };
   return (
     <div className="item-list">
-      <Reorder.Group axis="y" values={keys.current} onReorder={reorder} as="div" className="rows">
-        <AnimatePresence initial={false}>
-          {keys.current.map((k, i) => (
-            <Row key={k} id={k} item={items[i]} t={t} prefer={prefer}
-              onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))}
-              onRemove={() => { keys.current = keys.current.filter((x) => x !== k); onChange(items.filter((_, j) => j !== i)); }}
-            />
-          ))}
-        </AnimatePresence>
-      </Reorder.Group>
+      <div className="rows">
+        {keys.current.map((k, i) => (
+          <Row
+            key={k}
+            item={items[i]}
+            t={t}
+            prefer={prefer}
+            onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))}
+            onRemove={() => {
+              keys.current = keys.current.filter((x) => x !== k);
+              onChange(items.filter((_, j) => j !== i));
+            }}
+          />
+        ))}
+      </div>
       {items.length < max && (
         <Button kind="tonal" icon="add" onClick={() => onChange([...items, fresh])}>
           {t.add}
@@ -272,28 +505,25 @@ export function ItemList({
   );
 }
 
-function Row({ id, item, onChange, onRemove, t, prefer }: { id: string; item: Item; onChange: (v: Item) => void; onRemove: () => void; t: Dict; prefer?: "symbols" | "brands" }) {
-  const controls = useDragControls();
+function Row({
+  item,
+  onChange,
+  onRemove,
+  t,
+  prefer,
+}: {
+  item: Item;
+  onChange: (v: Item) => void;
+  onRemove: () => void;
+  t: Dict;
+  prefer?: "symbols" | "brands";
+}) {
   return (
-    <Reorder.Item
-      value={id}
-      as="div"
-      className="row"
-      dragListener={false}
-      dragControls={controls}
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={spring}
-      whileDrag={{ scale: 1.03, zIndex: 5 }}
-    >
-      <span className="grip" onPointerDown={(e) => controls.start(e)} title={t.move}>
-        <Glyph name="drag_indicator" size={20} />
-      </span>
+    <div className="row">
       <IconSelect value={item.icon} onChange={(icon) => onChange({ ...item, icon })} t={t} prefer={prefer} />
       <input className="row-input" value={item.label} onChange={(e) => onChange({ ...item, label: e.target.value })} />
       <IconButton icon="close" title={t.remove} onClick={onRemove} />
-    </Reorder.Item>
+    </div>
   );
 }
 
